@@ -1,0 +1,28 @@
+Bloodborne Jamon 1.9.9-j1
+
+Basado en SuperMedo 1.9.9 (github.com/Supermedo/bloodborne_pc).
+Codigo: github.com/HernanOrtizMelivilu/Bloodborne-Jamon
+
+Uso: descomprimir, abrir Bloodborne.exe, elegir la carpeta del juego, la
+resolucion del monitor y el escalador (DLSS en tarjetas RTX), y JUGAR.
+
+Cambios respecto de SuperMedo 1.9.9:
+- Menu del juego (Sistema): Graficos, Efectos y Opciones, en espanol si el
+  juego esta en espanol.
+- Boton "Aplicar cambios": los ajustes se aplican solo al confirmar. Si alguno
+  necesita reiniciar, el juego se reinicia solo.
+- Cambian al momento: profundidad de campo, aberracion cromatica, detalle de
+  modelos, rotacion automatica de camara, calidad de texturas y filtrado
+  anisotropico.
+- Opciones nuevas en Graficos: Calidad de texturas, Filtrado anisotropico y
+  Rejilla de luces optimizada.
+- En Efectos: Interruptores de render B, C y D (experimentales, aun sin
+  identificar; apagar de a uno).
+- DLSS: selector de modelo (bbport.ini dlss_model = auto, j, k, l, m). Por
+  defecto M, el Transformer de segunda generacion.
+- Arreglado: el juego se cerraba al apagar la generacion de fotogramas DLSS.
+- Ultrawide: la resolucion se fija al arrancar (cambiar la calidad del
+  escalador reinicia el juego al aplicar).
+
+Imagen mas nitida: en Efectos, apagar Profundidad de campo, Desenfoque de
+movimiento y Aberracion cromatica.
