@@ -2,8 +2,9 @@
 // bbport: PC Settings in the game's own System menu (game 1.09; scripts/pc_menu.py patches the
 // menu and the page opener, adds the PC page to optionsetting.gfx and the texts to the Quit to
 // Desktop text layer). Each page is the game's own settings screen built with the game's own
-// choice lines, whose values are ints here. A thread applies what changes to the port's settings
-// (bbport_settings.h) and saves bbport.ini, as the Insert menu does.
+// choice lines, whose values are ints here. The page's last button (the game's Defaults) is
+// Apply Changes: on its Yes a thread applies what changed to the port's settings
+// (bbport_settings.h), saves bbport.ini, and restarts the game if a change needs it.
 //
 // The game calls in twice: the System menu's builder asks for the lines ("bb:o" through the
 // browser import, runtime_services.c), and a line's handler opens the PC page, whose builder is
@@ -64,7 +65,8 @@ constexpr int DEFAULTS = 40330, DEFAULTS_QUESTION = 40300, RESTART = 119009;
 constexpr int UPSCALER_TEXT = 119100, PRESET_TEXT = 119110, SHARPNESS_TEXT = 119120,
               FRAME_GEN_TEXT = 119140, MULTIPLIER_TEXT = 119150, OUTPUT_TEXT = 119160,
               FRAME_RATE_TEXT = 119180, FRAME_CAP_TEXT = 119190, FOV_TEXT = 119200,
-              LOD_TEXT = 119220, HUD_TEXT = 119230, PROMPTS_TEXT = 119250, RESTART_TEXT = 119260;
+              LOD_TEXT = 119220, HUD_TEXT = 119230, PROMPTS_TEXT = 119250, RESTART_TEXT = 119260,
+              TEXTURE_TEXT = 119270, ANISO_TEXT = 119280;
 static_assert(UPSCALER_TEXT + BbSettings::UpscalerCount <= RETRY_UPSCALER_TEXT &&
               RETRY_UPSCALER_TEXT < PRESET_TEXT,
               "Upscaler/retry text IDs overlap the PC-menu choice blocks");
@@ -73,17 +75,21 @@ enum Line : int {
     Upscaler, Quality, Sharpness, FrameGen, Multiplier, Output, FrameRate, FrameCap,
     ModelDetail, AmbientOcclusion, Shadows, Reflections, GameAa, MotionBlur, DepthOfField,
     Chromatic, Fov, CameraDistance, CameraRotation, HudPosition, ShowFps, Prompts, Mute,
-    SkipIntro, Restart, LineCount
+    SkipIntro, Restart, TextureQuality, Anisotropy, LightGrid, RenderB, RenderC, RenderD, LineCount
 };
 // The PC page (pc_menu.py PAGE, its name in optionsetting.gfx), its titles (TITLE_NAME), and
-// each System line's lines on it; the ninth row is the opener's button, Restart Game here.
-constexpr int PageCount = 3, PageLines = 8;
+// each System line's lines on it (LineCount: no line); the row after them is the opener's
+// button, Apply Changes here. pc_menu.py ROWS is PageLines + 1.
+constexpr int PageCount = 3, PageLines = 11;
 constexpr const char* PageName = "PcSettings";
 constexpr const char* TitleNames[PageCount] = {"PcTitle_0", "PcTitle_1", "PcTitle_2"};
 constexpr Line Pages[PageCount][PageLines] = {
-    {Upscaler, Quality, Sharpness, FrameGen, Multiplier, Output, FrameRate, FrameCap},
-    {ModelDetail, AmbientOcclusion, Shadows, Reflections, GameAa, MotionBlur, DepthOfField, Chromatic},
-    {Fov, CameraDistance, CameraRotation, HudPosition, ShowFps, Prompts, Mute, SkipIntro},
+    {Upscaler, Quality, Sharpness, FrameGen, Multiplier, Output, FrameRate, FrameCap,
+     TextureQuality, Anisotropy, LightGrid},
+    {ModelDetail, AmbientOcclusion, Shadows, Reflections, GameAa, MotionBlur, DepthOfField, Chromatic,
+     RenderB, RenderC, RenderD},
+    {Fov, CameraDistance, CameraRotation, HudPosition, ShowFps, Prompts, Mute, SkipIntro,
+     LineCount, LineCount, LineCount},
 };
 // Lines switched by the community patches at start (patches.py): their bbport.ini keys.
 struct EffectLine {
@@ -97,6 +103,8 @@ constexpr EffectLine EffectLines[] = {
     {GameAa, "effect_game_aa", false},                 {Shadows, "effect_dynamic_shadows", false},
     {Reflections, "effect_ssr", false},                {CameraDistance, "tweak_camera_distance", false},
     {CameraRotation, "tweak_no_camera_rotation", true}, {SkipIntro, "skip_intro", false},
+    {LightGrid, "tweak_light_grid", false},             {RenderB, "effect_render_b", false},
+    {RenderC, "effect_render_c", false},                {RenderD, "effect_render_d", false},
 };
 // Sharpness choices: 0 sharpening off, then these strengths.
 constexpr float SharpnessSteps[] = {0.0f, 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f,
@@ -104,6 +112,8 @@ constexpr float SharpnessSteps[] = {0.0f, 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.
 constexpr int SharpnessCount = int(sizeof(SharpnessSteps) / sizeof(*SharpnessSteps));
 constexpr int FovSteps[] = {30, 35, 40, 43, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90};
 constexpr int FovCount = int(sizeof(FovSteps) / sizeof(*FovSteps));
+constexpr int AnisoSteps[] = {0, 1, 2, 4, 8, 16}; // the game's, off, then samples
+constexpr int AnisoCount = int(sizeof(AnisoSteps) / sizeof(*AnisoSteps));
 
 unsigned char* image;
 std::once_flag applier_started;
@@ -130,7 +140,7 @@ bool IsSwitch(Line line) {
     switch (line) {
     case AmbientOcclusion: case Shadows: case Reflections: case GameAa: case MotionBlur:
     case DepthOfField: case Chromatic: case CameraDistance: case CameraRotation: case ShowFps:
-    case Mute: case SkipIntro:
+    case Mute: case SkipIntro: case LightGrid: case RenderB: case RenderC: case RenderD:
         return true;
     default:
         return false;
@@ -255,6 +265,8 @@ void ReadSettings(int32_t* out) {
     out[FrameCap] = s.frame_cap;
     out[Fov] = NearestFov(s.fov);
     out[ModelDetail] = s.model_lod;
+    out[TextureQuality] = std::clamp(s.texture_quality.load(), 0, 2);
+    out[Anisotropy] = s.anisotropy;
     out[HudPosition] = s.hud_position / 10 * 10;
     for (const auto& e : EffectLines) {
         const int index = EffectIndex(e.key);
@@ -277,6 +289,8 @@ void DefaultSettings(int32_t* out) {
     out[FrameCap] = BbSettings::FrameCapAuto;
     out[Fov] = BbSettings::FovDefault;
     out[ModelDetail] = 0;
+    out[TextureQuality] = 0;
+    out[Anisotropy] = 0;
     out[HudPosition] = 100;
     for (const auto& e : EffectLines) {
         const int index = EffectIndex(e.key);
@@ -345,6 +359,8 @@ bool Apply(Line line, int32_t v) {
     case FrameCap: s.frame_cap = v; return true;
     case Fov: s.fov = std::clamp(v, BbSettings::FovMin, BbSettings::FovMax); return true;
     case ModelDetail: s.model_lod = std::clamp(v, -2, 2); return true;
+    case TextureQuality: s.texture_quality = std::clamp(v, 0, 2); return true;
+    case Anisotropy: s.anisotropy = std::clamp(v, 0, 16); return true;
     case HudPosition: s.hud_position = std::clamp(v, 0, 100); return true;
     case ShowFps: s.show_fps = v != 0; return true;
     case Prompts: s.button_prompts = std::clamp(v, 0, BbSettings::PromptsCount - 1); return true;
@@ -367,46 +383,33 @@ bool Apply(Line line, int32_t v) {
     }
 }
 
-// Applies what the pages change, then saves bbport.ini once the changes stop for a moment. A
-// dropdown writes its value as its cursor moves, before it is confirmed (and back on cancel):
-// a value is applied once it has stayed for a while, else browsing the frame generation list
-// created and destroyed providers frame by frame and crashed the driver.
-using Clock = std::chrono::steady_clock;
-constexpr auto Settle = std::chrono::milliseconds(800);
-
-bool ApplySettled(Line line, int32_t value, Clock::time_point now,
-                  int32_t& seen, Clock::time_point& seen_since) {
-    if (value != seen) {
-        seen = value;
-        seen_since = now;
-    }
-    if (value == applied[line] || now - seen_since < Settle) return false;
-    applied[line] = value;
-    return Apply(line, value);
-}
+// The page's lines only choose: nothing changes until the page's Apply Changes button is
+// confirmed (its Yes sets `confirmed`). This thread then applies every line that differs,
+// saves bbport.ini, and restarts the game when one of the changes only applies after a
+// restart. Browsing a list (frame generation, upscaler quality) no longer creates and
+// destroys providers or upscaler features for every value the cursor passes.
+std::atomic<bool> confirmed{false};
 
 void Applier() {
-    bool dirty = false;
-    auto last_change = Clock::now();
-    int32_t seen[LineCount];
-    Clock::time_point seen_since[LineCount];
-    for (int line = 0; line < LineCount; ++line) {
-        seen[line] = applied[line];
-        seen_since[line] = Clock::now();
-    }
     for (;;) {
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        const auto now = Clock::now();
+        if (!confirmed.exchange(false)) continue;
+        bool dirty = false;
         for (int line = 0; line < LineCount; ++line) {
             const int32_t v = Value(line);
-            if (ApplySettled(Line(line), v, now, seen[line], seen_since[line])) {
+            if (v == applied[line]) continue;
+            applied[line] = v;
+            if (Apply(Line(line), v)) {
                 dirty = true;
-                last_change = now;
+                std::printf("PC Settings: line %d -> %d\n", line, v);
             }
         }
-        if (dirty && Clock::now() - last_change > std::chrono::milliseconds(400)) {
-            dirty = false;
-            BbSettings::Save();
+        if (dirty) BbSettings::Save();
+        if (BbSettings::ChangesNeedRestart()) {
+            RestartSoon();
+        } else {
+            std::printf("PC Settings: changes applied\n");
+            std::fflush(stdout);
         }
     }
 }
@@ -453,6 +456,12 @@ void LineChoices(Line line, const int32_t* now, Choices& c) {
         break;
     case ModelDetail:
         for (int lod = -2; lod <= 2; ++lod) c.Add(lod, LOD_TEXT + lod + 2);
+        break;
+    case TextureQuality:
+        for (int q = 0; q < 3; ++q) c.Add(q, TEXTURE_TEXT + q);
+        break;
+    case Anisotropy:
+        for (int i = 0; i < AnisoCount; ++i) c.Add(AnisoSteps[i], ANISO_TEXT + i);
         break;
     case HudPosition:
         for (int i = 0; i <= 10; ++i) c.Add(i * 10, HUD_TEXT + i);
@@ -509,6 +518,7 @@ SYSV void Build(void* page, void*) {
     auto* clip = static_cast<unsigned char*>(page) + PAGE_CLIP;
     for (int p = 0; p < PageCount; ++p) SetVisible(clip, TitleNames[p], p == P);
     for (Line line : Pages[P]) {
+        if (line == LineCount) continue;
         alignas(16) unsigned char texts[0x80];
         LookUp(texts, NAMES, LINE_BASE + line);
         LookUp(texts + 0x40, HELP, LINE_BASE + line);
@@ -572,7 +582,11 @@ void* AddLine(void* list, int text, void* (SYSV* handler)(void*, void*)) {
 extern "C" void bbgpu_pc_menu_set_image(unsigned char* base) { image = base; }
 
 // After the patches, before the code is protected: pc_menu.py's page name table gets addresses.
+extern "C" void bbgpu_live_patches_prepare(unsigned char* base); // bbport_live_patches.cpp
+
 extern "C" void bbgpu_pc_menu_prepare(unsigned char* base) {
+    // The switches that change while playing, written before the code is protected.
+    bbgpu_live_patches_prepare(base);
     for (uint32_t at = CAVE; at + 8 + TABLE_NAMES * 8 <= CAVE_END; at += 8) {
         if (std::memcmp(base + at, TABLE_MAGIC, 8) != 0) continue;
         unsigned char* table = base + at + 8;
@@ -609,11 +623,11 @@ extern "C" int bbgpu_pc_menu_question(void* page) {
     return page && page == pc_page.load() ? RESTART : DEFAULTS_QUESTION;
 }
 
-// Its Yes ("bb:y"): 1 when the port has taken it (a PC page: restart), else the game restores
-// the page's defaults.
+// Its Yes ("bb:y"): 1 when the port has taken it (a PC page: apply the changes, restarting the
+// game if one of them needs it), else the game restores the page's defaults.
 extern "C" int bbgpu_pc_menu_yes(void* page) {
     if (!page || page != pc_page.load()) return 0;
-    RestartSoon();
+    confirmed = true;
     return 1;
 }
 

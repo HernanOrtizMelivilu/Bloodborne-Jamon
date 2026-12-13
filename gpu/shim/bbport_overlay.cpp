@@ -867,6 +867,22 @@ void Menu() {
     if (s.model_lod == -2) {
         ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "Highest can break armor and capes");
     }
+    static const char* textures[] = {"High (game)", "Medium", "Low"};
+    int texture_quality = std::clamp(s.texture_quality.load(), 0, 2);
+    if (ImGui::Combo("Texture quality", &texture_quality, textures, 3)) {
+        Store(s.texture_quality, texture_quality, true);
+    }
+    Hint("Medium and Low read the materials' textures one or two mip levels down: less texture bandwidth, blurrier surfaces. Applies at once.");
+    static const char* anisos[] = {"Game", "Off", "2x", "4x", "8x", "16x"};
+    static constexpr int aniso_values[] = {0, 1, 2, 4, 8, 16};
+    int aniso_index = 0;
+    for (int i = 0; i < 6; ++i) {
+        if (aniso_values[i] == s.anisotropy) aniso_index = i;
+    }
+    if (ImGui::Combo("Anisotropic filtering", &aniso_index, anisos, 6)) {
+        Store(s.anisotropy, aniso_values[aniso_index], true);
+    }
+    Hint("Sharpness of textures seen at an angle (floors, walls). Game keeps each texture's own setting. Applies at once.");
     int fov = s.fov;
     Store(s.fov, fov, ImGui::SliderInt("Field of view", &fov, BbSettings::FovMin, BbSettings::FovMax,
                                        fov == BbSettings::FovDefault ? "%d (game)" : "%d"));
@@ -874,18 +890,10 @@ void Menu() {
     for (int e = 0; e < BbSettings::EffectCount; ++e) {
         Checkbox(BbSettings::Effects[e].label, s.effects[e]);
     }
-    Hint("Effects are applied through game patches at startup (patches/Bloodborne.xml). Motion blur and dynamic shadows can increase GPU load.");
+    Hint("Depth of field, chromatic aberration, model detail and camera auto rotation change at once; the other effects are applied through game patches at startup (patches/Bloodborne.xml). Motion blur and dynamic shadows can increase GPU load.");
     Hint("Free camera: hold Cross and press L3 (keyboard: Space + Z). Debug menu: left touchpad / Tab. Requires DbgFont14h.ccm and DbgFont14h.tpf in dvdroot_ps4/font from the debug-font mod. Right touchpad: Backspace.");
 
-    bool restart = BbSettings::FsrSettingsNeedRestart() || s.object_motion != s.startup_object_motion ||
-                   s.model_lod != s.startup_model_lod || s.fov != s.startup_fov ||
-                   s.live_resolution != s.startup_live_resolution ||
-                   s.fps_mode != s.startup_fps_mode || s.frame_cap != s.startup_frame_cap ||
-                   BbSettings::ResolutionNeedsRestart();
-    for (int e = 0; e < BbSettings::EffectCount; ++e) {
-        restart |= s.effects[e] != s.startup_effects[e];
-    }
-    if (restart) {
+    if (BbSettings::ChangesNeedRestart()) {
         ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f),
                            "Changes will apply after restarting the game");
         if (ImGui::Button("Apply and restart")) {

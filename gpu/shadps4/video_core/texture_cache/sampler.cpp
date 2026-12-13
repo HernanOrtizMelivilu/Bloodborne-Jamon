@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <algorithm>
+#include "bbport_settings.h"
 #include "video_core/renderer_vulkan/liverpool_to_vk.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/texture_cache/sampler.h"
@@ -11,12 +12,23 @@ namespace VideoCore {
 Sampler::Sampler(const Vulkan::Instance& instance, const AmdGpu::Sampler& sampler,
                  const AmdGpu::BorderColorBuffer border_color_base, const bool is_depth, float extra_lod_bias) {
     using namespace Vulkan;
-    const bool anisotropy_enable = instance.IsAnisotropicFilteringSupported() &&
-                                   (AmdGpu::IsAnisoFilter(sampler.xy_mag_filter) ||
-                                    AmdGpu::IsAnisoFilter(sampler.xy_min_filter));
-    const float max_anisotropy =
+    bool anisotropy_enable = instance.IsAnisotropicFilteringSupported() &&
+                             (AmdGpu::IsAnisoFilter(sampler.xy_mag_filter) ||
+                              AmdGpu::IsAnisoFilter(sampler.xy_min_filter));
+    float max_anisotropy =
         anisotropy_enable ? std::clamp(sampler.MaxAniso(), 1.0f, instance.MaxSamplerAnisotropy())
                           : 1.0f;
+    // bbport: Anisotropic Filtering (bbport.ini anisotropy): 1 off, 2..16 for every sampler that
+    // filters between mip levels (the game's materials); depth compares and point samplers keep
+    // the game's. TextureCache::GetSampler keys the cache on it, so a change applies at once.
+    if (const int aniso = BbSettings::Get().anisotropy.load(std::memory_order_relaxed);
+        aniso > 0 && !is_depth && instance.IsAnisotropicFilteringSupported() &&
+        LiverpoolToVK::Filter(sampler.xy_min_filter) == vk::Filter::eLinear &&
+        LiverpoolToVK::MipFilter(sampler.mip_filter) == vk::SamplerMipmapMode::eLinear) {
+        anisotropy_enable = aniso > 1;
+        max_anisotropy = anisotropy_enable
+            ? std::min(float(aniso), instance.MaxSamplerAnisotropy()) : 1.0f;
+    }
     auto border_color = LiverpoolToVK::BorderColor(sampler.border_color_type);
     if (border_color == vk::BorderColor::eFloatCustomEXT &&
         !instance.IsCustomBorderColorSupported()) {

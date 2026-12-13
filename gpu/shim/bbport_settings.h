@@ -71,6 +71,10 @@ inline constexpr Effect Effects[] = {
     {"pc_menu", "PC Settings in the System menu", true},
     {"rebirth", "Rebirth at the Doll (5 Insight)", true},
     {"steady_cloth", "Cloth as on PS4 (30 FPS)", true},
+    {"tweak_light_grid", "Light grid as large as the screen (fewer light draws)", false},
+    {"effect_render_b", "Render switch B (experimental)", true},
+    {"effect_render_c", "Render switch C (experimental)", true},
+    {"effect_render_d", "Render switch D (experimental)", true},
 };
 inline constexpr int EffectCount = int(sizeof(Effects) / sizeof(Effects[0]));
 /// Output resolutions: the upscaler's output and the UI host targets. The 16:9 ones change
@@ -163,6 +167,12 @@ struct Values {
     /// Applied at start (patches.py); the menu shows when a restart is needed.
     std::atomic<bool> effects[EffectCount]{};
     std::atomic<int> model_lod{0}; ///< -2 highest .. 2 lowest, 0 the game's
+    /// Material texture detail: 0 high (the game's), 1 medium, 2 low (+1/+2 mip LOD bias on the
+    /// scene's material passes). Applies at once.
+    std::atomic<int> texture_quality{0};
+    /// Anisotropic filtering: 0 the game's own, 1 off, else the samples (2, 4, 8, 16) for every
+    /// trilinear sampler. Applies at once (new samplers).
+    std::atomic<int> anisotropy{0};
     std::atomic<int> output_res{OutputDefault}; ///< index into OutputWidths
     /// Ultrawide outputs: the HUD's corner groups, 0 centred in 16:9 .. 100 at the screen edges
     /// (hud_layout.py at start).
@@ -279,6 +289,8 @@ int RenderPreset();
 bool ResolutionNeedsRestart();
 /// The cache keeps its startup behavior; provider changes apply live.
 bool FsrSettingsNeedRestart();
+/// True when a setting differs from its startup value and only applies after a restart.
+bool ChangesNeedRestart();
 /// Writes the file (menu changes).
 void Save();
 
@@ -295,3 +307,8 @@ const char* DlssModelLabel(int model);
 unsigned DlssModelPreset(int model);
 
 } // namespace BbSettings
+
+namespace BbLive {
+/// True for the bbport.ini keys the engine applies while the game runs (bbport_live_patches.cpp).
+bool IsLive(const char* key);
+} // namespace BbLive

@@ -111,6 +111,10 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         v.fsr4_invert_jitter = i != 0;
     } else if (key == "model_lod") {
         v.model_lod = std::clamp(i, -2, 2);
+    } else if (key == "texture_quality") {
+        v.texture_quality = std::clamp(i, 0, 2);
+    } else if (key == "anisotropy") {
+        v.anisotropy = i <= 0 ? 0 : i == 1 ? 1 : i <= 2 ? 2 : i <= 4 ? 4 : i <= 8 ? 8 : 16;
     } else if (key == "live_resolution") {
         v.live_resolution = value == "auto" ? -1 : std::clamp(i, 0, 1);
     } else if (key == "hud_position") {
@@ -376,6 +380,19 @@ bool FsrSettingsNeedRestart() {
          (fsr_now && v.object_motion) != (fsr_start && v.startup_object_motion));
 }
 
+bool ChangesNeedRestart() {
+    const auto& v = Get();
+    bool restart = FsrSettingsNeedRestart() || v.object_motion != v.startup_object_motion ||
+                   (!BbLive::IsLive("model_lod") && v.model_lod != v.startup_model_lod) ||
+                   v.fov != v.startup_fov || v.live_resolution != v.startup_live_resolution ||
+                   v.fps_mode != v.startup_fps_mode || v.frame_cap != v.startup_frame_cap ||
+                   ResolutionNeedsRestart();
+    for (int e = 0; e < EffectCount; ++e) {
+        restart |= !BbLive::IsLive(Effects[e].key) && v.effects[e] != v.startup_effects[e];
+    }
+    return restart;
+}
+
 void Save() {
     const auto& v = Get();
     FILE* file = std::fopen(Path(), "w");
@@ -410,6 +427,8 @@ void Save() {
                  FrameGenName(v.frame_gen), v.frame_gen_multiplier.load(),
                  int(v.frame_gen_fit_display.load()));
     std::fprintf(file, "dlss_model=%s\n", DlssModelName(v.dlss_model));
+    std::fprintf(file, "texture_quality=%d\nanisotropy=%d\n", v.texture_quality.load(),
+                 v.anisotropy.load());
     std::fprintf(file, "model_lod=%d\noutput_res=%dx%d\n", v.model_lod.load(),
                  OutputWidths[v.output_res], OutputHeights[v.output_res]);
     std::fprintf(file, "mute_unfocused=%d\n", int(v.mute_unfocused.load()));

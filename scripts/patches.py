@@ -142,10 +142,53 @@ def fair_play(names, playing_online):
     return [n for n in names if n not in OFFLINE_ONLY],[n for n in names if n in OFFLINE_ONLY]
 
 
+# Switches the engine writes itself while the game runs (gpu/shim/bbport_live_patches.cpp): a
+# change applies at once from any menu. BB_LIVE_SETTINGS=0 returns them to these patches at start.
+LIVE_KEYS={'effect_dof','effect_chromatic_aberration','tweak_no_camera_rotation','model_lod'}
+
+# Switches the port writes itself at start (no community patch): (ini key, name, image offset of
+# the instruction, its original bytes, offset of the byte or dword written). The light grid's
+# tile size (0x80 x 0x80 by default, the community "Light Grid" patches) becomes the screen's:
+# fewer light-culling draws. The render switches are flags of the scene's draw parameters next to
+# SSAO, motion blur and AA (+0x2968..+0x296A) and dynamic shadows (+0x296E), set on by the same
+# constructor; what each one draws is still being identified (bbport.ini effect_render_b/c/d).
+LIGHT_GRID=((0x2295CB6,bytes.fromhex('c783a878000080000000')),
+            (0x2295CC0,bytes.fromhex('c783ac78000080000000')))
+RENDER_SWITCHES={'effect_render_b':(0x22C2542,bytes.fromhex('c78368290000'),0x22C254B),
+                 'effect_render_c':(0x22C2539,bytes.fromhex('66c7836c290000'),0x22C2540),
+                 'effect_render_d':(0x22C2539,bytes.fromhex('66c7836c290000'),0x22C2541)}
+
+
+def port_effect_writes(settings,output,read):
+    """(names, writes) for the switches above; `read(start, end)`: the original image's bytes."""
+    names,writes=[],[]
+    if settings.get('tweak_light_grid','0')=='1':
+        if all(read(o,o+len(b))==b for o,b in LIGHT_GRID):
+            writes+=[(LIGHT_GRID[0][0]+6,struct.pack('<I',output[0])),
+                     (LIGHT_GRID[1][0]+6,struct.pack('<I',output[1]))]
+            names.append(f'Light grid {output[0]}x{output[1]}')
+        else:
+            print('Patches: unexpected light grid code; light grid skipped')
+    for key,(at,code,flag) in RENDER_SWITCHES.items():
+        if settings.get(key,'1')!='0': continue
+        if read(at,at+len(code))==code and read(flag,flag+1)==b'\x01':
+            writes.append((flag,b'\x00'))
+            names.append(f'{key}=0')
+        else:
+            print(f'Patches: unexpected code for {key}; skipped')
+    return names,writes
+
+
+def live_settings():
+    return os.environ.get('BB_LIVE_SETTINGS','1')!='0'
+
+
 def effect_patches(settings):
     names=[]
+    live=live_settings()
     for key,(off,on) in EFFECTS.items():
         if key not in settings: continue
+        if live and key in LIVE_KEYS: continue
         name=on if settings[key]=='1' else off
         if name: names.append(name)
     # Enemy Control and the free camera use the same buttons: the free camera wins.
@@ -155,7 +198,7 @@ def effect_patches(settings):
     # Rally that never decays means nothing without Rally.
     if 'No Rally Decay' in names and 'Disable Rally (HP Regain)' in names:
         names.remove('No Rally Decay')
-    lod=MODEL_LOD.get(settings.get('model_lod','0'))
+    lod=None if live else MODEL_LOD.get(settings.get('model_lod','0'))
     if lod: names.append(lod)
     return names
 SCENE_WIDTH=0x02196A6B-EBOOT_BASE
@@ -608,6 +651,11 @@ def main():
             writes+=compile_patches(a.xml,[HEAP_PATCH],a.app_version,segments)
             names.append(HEAP_PATCH)
         print(f'Patches: scene {size[0]}x{size[1]}; UI {ui[0]}x{ui[1]}')
+    elf=(a.out/'eboot.elf').read_bytes()
+    port_names,port_writes=port_effect_writes(read_settings(a.settings),output,
+                                              lambda start,end: eboot_bytes(elf,start,end))
+    names+=port_names
+    writes+=port_writes
     if read_settings(a.settings).get('quit_to_desktop','1')!='0' and os.environ.get('BB_QUIT_TO_DESKTOP')!='0':
         # Quit to Desktop in the title and System menus (quit_menu.py; its texts are a mod layer).
         sys.path.insert(0,str(Path(__file__).resolve().parent))

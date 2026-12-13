@@ -839,6 +839,9 @@ def main():
         if env.get('BB_AUTO_RENDER_RES') == '1':
             for key in ('BB_RENDER_RES', 'BB_OUTPUT_RES', 'BB_AUTO_RENDER_RES'):
                 env.pop(key, None)
+        # The live ultrawide scene below is this script's own choice: chosen again every start.
+        if env.pop('BB_LIVE_SCENE_RES', None):
+            env.pop('BB_OUTPUT_RES', None)
         fps = env.get('BB_FPS', 'uncap') if 'fps' in groups else '30'
         scaled_render = scaled_output = None
         if not env.get('BB_RENDER_RES'):
@@ -862,14 +865,32 @@ def main():
             # (patches.py hud_canvas, ui_viewport).
             output = tuple(int(v) for v in scaled_output.split('x'))
             canvas = ui_viewport(output, read_settings(Path(config)))
-            if patched and canvas != OUTPUT_SIZE:
+            # Ultrawide on the live path: the game draws its scene at the output's size (patches.py
+            # writes it with the camera and HUD), and the engine's proxies of that scene take the
+            # preset's size (SceneResolution::Guest): the preset changes while playing. The passes
+            # the proxies do not cover (about half: post-processing) stay at the output's size, so
+            # Native is as sharp as the startup patch's and no proxy is larger than the scene (the
+            # game's depth of field blurred those). Experimental, BB_LIVE_ULTRAWIDE=1 only: the
+            # unproxied half at the output's size halves the frame rate, and the UI layer drawn
+            # at the HUD canvas lands in a corner. By default ultrawide keeps the startup patch;
+            # the PC menu's Apply Changes restarts the game for a new preset.
+            live_ultrawide = (patched and live == '1' and canvas != OUTPUT_SIZE and
+                              hud_canvas(output) != OUTPUT_SIZE and env.get('BB_LIVE_ULTRAWIDE') == '1')
+            if live_ultrawide:
+                env['BB_UI_RES'] = f'{canvas[0]}x{canvas[1]}'
+                env['BB_LIVE_SCENE_RES'] = scaled_output
+                env['BB_OUTPUT_RES'] = scaled_output
+                env.setdefault('BB_DMEM_MB', '9152')
+                print(f'Output {scaled_output}: ultrawide, HUD {env["BB_UI_RES"]}, game scene '
+                      f'{scaled_output}, preset changes while playing (BB_LIVE_ULTRAWIDE=1, experimental)')
+            elif patched and canvas != OUTPUT_SIZE:
                 live = '0'
                 env['BB_UI_RES'] = f'{canvas[0]}x{canvas[1]}'
                 if hud_canvas(output) != OUTPUT_SIZE:
                     print(f'Output {scaled_output}: ultrawide, HUD {env["BB_UI_RES"]}')
                 else:
                     print(f'Output {scaled_output}: Sharp UI, menus and HUD drawn at {env["BB_UI_RES"]}')
-        if live == '1' or not scaled_output:
+        if (live == '1' and not env.get('BB_LIVE_SCENE_RES')) or not scaled_output:
             env.pop('BB_UI_RES', None)
         if live == '1':
             print(f'Output {scaled_output}: live resolution changes (live_resolution=0: startup patch)')
@@ -917,7 +938,7 @@ def main():
         except Exception as error:  # the pop-up then shows the cup in the grade's colour
             print(f'Trophy pictures for the pop-up: {error}')
         run_script('patches.py', '--out', out, '--fps', fps, '--extra', extra,
-                   '--settings', config, '--game-dir', game, '--render-res', env.get('BB_RENDER_RES', ''),
+                   '--settings', config, '--game-dir', game, '--render-res', env.get('BB_RENDER_RES') or env.get('BB_LIVE_SCENE_RES', ''),
                    '--output-res', env.get('BB_OUTPUT_RES', ''),
                    '--patches-dir', env.get('BB_PATCHES_DIR', data / 'patches'),
                    '--patches-config', env.get('BB_PATCHES_CONFIG', data / 'patches.json'))

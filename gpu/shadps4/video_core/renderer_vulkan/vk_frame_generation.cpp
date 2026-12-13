@@ -216,6 +216,12 @@ void FrameGenerator::Release() {
     fg401_completion_scheduler.reset();
 #endif
     if (Dlss* dlss = Dlss::Get()) {
+        // bbport: the present thread may be presenting a frame this feature generated (its
+        // Reflex markers and queue work in flight): released under it, the driver faulted in
+        // nvoglv64.dll on bb:Present right after "off, its memory freed" (2026-12-13). The
+        // submit lock keeps presents and submits out, and the idle device has none in flight.
+        std::scoped_lock submit_lock{Scheduler::submit_mutex};
+        (void)instance.GetDevice().waitIdle();
         dlss->ReleaseFrameGen();
     }
     // bbport: the menu switches at any moment, also between this frame's captures (BeginCapture,

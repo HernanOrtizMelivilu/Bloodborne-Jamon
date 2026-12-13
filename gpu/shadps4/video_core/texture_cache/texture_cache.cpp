@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2024-2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "bbport_settings.h"
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -1077,8 +1078,11 @@ vk::Sampler TextureCache::GetSampler(const AmdGpu::Sampler& sampler,
                                      AmdGpu::BorderColorBuffer border_color_base,
                                      const bool is_depth, float extra_lod_bias) {
     // Compare and plain uses of one S# need separate samplers; so do extra LOD biases.
-    const u64 hash = HashCombine(HashCombine(XXH3_64bits(&sampler, sizeof(sampler)), is_depth),
-                                 u64(std::bit_cast<u32>(extra_lod_bias)));
+    // bbport: and the anisotropic filtering setting (a new one makes new samplers).
+    const u64 hash = HashCombine(
+        HashCombine(HashCombine(XXH3_64bits(&sampler, sizeof(sampler)), is_depth),
+                    u64(std::bit_cast<u32>(extra_lod_bias))),
+        u64(BbSettings::Get().anisotropy.load(std::memory_order_relaxed)));
 
     std::scoped_lock lock{samplers_mutex};
     const auto [it, new_sampler] = samplers.try_emplace(hash, instance, sampler, border_color_base,

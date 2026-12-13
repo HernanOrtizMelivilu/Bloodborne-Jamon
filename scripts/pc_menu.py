@@ -3,7 +3,7 @@
 """PC Settings in the game's own System menu (bbport.ini pc_menu, game version 01.09).
 
 The System menu gets three lines before Exit Game (and Quit to Desktop, quit_menu.py, after it):
-PC Graphics, PC Effects and PC Options. Where the menu's builder is about to add Exit Game, with
+Graphics, Effects and Options. Where the menu's builder is about to add Exit Game, with
 the line list in r12, the patched code asks the port for the lines ("bb:o" through the browser import,
 src/runtime_services.c), passing where r13 is kept. The port (gpu/shim/bbport_pc_menu.cpp) adds
 them with the game's own calls. Each opens the PC page of the game's settings screen, built with
@@ -72,23 +72,29 @@ LINES = [
     ('Output Resolution', 'Final image size. Ultrawide sizes apply after restart.'),
     ('Frame Rate', 'The game\'s frame rate. Applies after restart.'),
     ('Frame Cap', 'Limit of the unlocked frame rate. Applies after restart.'),
-    ('Model Detail', 'Detail of distant models. Applies after restart.'),
+    ('Model Detail', 'Detail of distant models.'),
     ('Ambient Occlusion', 'Contact shadows in corners. Applies after restart.'),
     ('Dynamic Shadows', 'Shadows of moving lights. Applies after restart.'),
     ('Reflections', 'Screen-space reflections on wet ground. Applies after restart.'),
     ('Anti-Aliasing', 'The game\'s own edge smoothing. Applies after restart.'),
     ('Motion Blur', 'Blurs fast movement. Applies after restart.'),
-    ('Depth of Field', 'Blurs what is out of focus. Applies after restart.'),
-    ('Chromatic Aberration', 'Colour fringes at the screen edges. Applies after restart.'),
+    ('Depth of Field', 'Blurs what is out of focus.'),
+    ('Chromatic Aberration', 'Colour fringes at the screen edges.'),
     ('Field of View', 'Camera field of view in degrees. Applies after restart.'),
     ('Camera Distance', 'Places the camera further back. Applies after restart.'),
-    ('Auto Camera Rotation', 'Camera turns by itself while moving. Applies after restart.'),
+    ('Auto Camera Rotation', 'Camera turns by itself while moving.'),
     ('HUD Position', 'Ultrawide: moves the HUD toward the edges. Applies after restart.'),
     ('FPS Counter', 'Shows the frame rate in a corner of the screen.'),
     ('Button Prompts', 'Which buttons the game shows.'),
     ('Mute in Background', 'Silences the game while another window is active.'),
     ('Skip Intro', 'Skips the logos and opening movie. Applies after restart.'),
     ('Restart Game', 'Restarts the game now to apply the changes marked for restart.'),
+    ('Texture Quality', 'Detail of surface textures. Lower saves texture bandwidth.'),
+    ('Anisotropic Filtering', 'Sharpness of floors and walls seen at an angle.'),
+    ('Optimized Light Grid', 'Fewer draws for the lights; some lights may look different. Applies after restart.'),
+    ('Render Switch B', 'Experimental: a scene effect still being identified. Applies after restart.'),
+    ('Render Switch C', 'Experimental: a scene effect still being identified. Applies after restart.'),
+    ('Render Switch D', 'Experimental: a scene effect still being identified. Applies after restart.'),
 ]
 PAGE_HELP = {
     119001: 'Upscaling, frame generation, resolution and frame rate.',
@@ -113,16 +119,18 @@ LABELS = [
     (119230, ['0% (16:9)', '10%', '20%', '30%', '40%', '50%', '60%', '70%', '80%', '90%', '100% (edges)']),
     (119250, ['Auto', 'PlayStation', 'Keyboard & Mouse', 'Xbox', 'Switch']),
     (119260, ['-', 'Restart Now']),
+    (119270, ['High (game)', 'Medium', 'Low (fastest)']),
+    (119280, ['Game', 'Off', '2x', '4x', '8x', '16x']),
 ]
-PAGE_TITLES = {119001: 'PC Graphics', 119002: 'PC Effects', 119003: 'PC Options'}
+PAGE_TITLES = {119001: 'Graphics', 119002: 'Effects', 119003: 'Options'}
 RESTART = 119009                     # the Restart Game button: name (200), help (201), question (204)
 
 
 # The menu's texts in Korean, by the English text. Other languages show the English.
 KOREAN = {
-    'PC Graphics': 'PC 그래픽',
-    'PC Effects': 'PC 효과',
-    'PC Options': 'PC 옵션',
+    'Graphics': '그래픽',
+    'Effects': '효과',
+    'Options': '옵션',
     'Upscaling, frame generation, resolution and frame rate.': '업스케일링, 프레임 생성, 해상도, 프레임 속도를 설정합니다.',
     'Model detail, shadows, reflections and post-processing effects.': '모델 디테일, 그림자, 반사, 후처리 효과를 설정합니다.',
     'Camera, HUD, button prompts and other PC options.': '카메라, HUD, 버튼 표시 등 PC 옵션을 설정합니다.',
@@ -144,6 +152,10 @@ KOREAN = {
     'Limit of the unlocked frame rate. Applies after restart.': '프레임 속도가 "제한 없음"일 때의 상한입니다. 재시작 후 적용됩니다.',
     'Model Detail': '모델 디테일',
     'Detail of distant models. Applies after restart.': '먼 모델의 디테일입니다. 재시작 후 적용됩니다.',
+    'Detail of distant models.': '먼 모델의 디테일입니다.',
+    'Blurs what is out of focus.': '초점 밖을 흐리게 합니다.',
+    'Colour fringes at the screen edges.': '화면 가장자리의 색 번짐입니다.',
+    'Camera turns by itself while moving.': '이동할 때 카메라가 저절로 돌아갑니다.',
     'Ambient Occlusion': '앰비언트 오클루전',
     'Contact shadows in corners. Applies after restart.': '모서리의 접촉 그림자입니다. 재시작 후 적용됩니다.',
     'Dynamic Shadows': '동적 그림자',
@@ -178,6 +190,9 @@ KOREAN = {
     'Restarts the game now to apply the changes marked for restart.': '지금 게임을 재시작하여 재시작이 필요한 변경 사항을 적용합니다.',
     'Restarts the game to apply the changes marked for restart.': '게임을 재시작하여 재시작이 필요한 변경 사항을 적용합니다.',
     'Restart the game now\nto apply the changes?': '지금 게임을 재시작하여\n변경 사항을 적용하시겠습니까?',
+    'Apply Changes': '변경 사항 적용',
+    'Applies the changes. The game restarts if one of them needs it.': '변경 사항을 적용합니다. 필요한 경우 게임이 재시작됩니다.',
+    'Apply the changes?\nThe game restarts if one of them needs it.': '변경 사항을 적용하시겠습니까?\n필요한 경우 게임이 재시작됩니다.',
     'Off': 'OFF',
     'Native': '네이티브',
     'Quality': '품질',
@@ -202,6 +217,107 @@ KOREAN = {
 }
 
 
+# The menu's texts in Spanish (spaes, spaar), by the English text.
+SPANISH = {
+    'Graphics': 'Gráficos',
+    'Effects': 'Efectos',
+    'Options': 'Opciones',
+    'Upscaling, frame generation, resolution and frame rate.': 'Escalado, generación de fotogramas, resolución y velocidad de fotogramas.',
+    'Model detail, shadows, reflections and post-processing effects.': 'Detalle de modelos, sombras, reflejos y efectos de posprocesado.',
+    'Camera, HUD, button prompts and other PC options.': 'Cámara, HUD, iconos de botones y otras opciones de PC.',
+    'Upscaler': 'Escalador',
+    'Smooths edges and rebuilds detail at the output resolution.': 'Suaviza los bordes y reconstruye el detalle a la resolución de salida.',
+    'Upscaler Quality': 'Calidad del escalador',
+    'Scene resolution: Native is sharpest, Performance is fastest.': 'Resolución de la escena: Nativa es la más nítida; Rendimiento, la más rápida.',
+    'Sharpness': 'Nitidez',
+    'Sharpens the upscaled image.': 'Aumenta la nitidez de la imagen escalada.',
+    'Frame Generation': 'Generación de fotogramas',
+    "Adds generated frames between the game's frames.": 'Añade fotogramas generados entre los del juego.',
+    'Generated Frames': 'Fotogramas generados',
+    'Frames shown per game frame (DLSS on RTX 50 up to 4x).': 'Fotogramas mostrados por cada fotograma del juego (DLSS en RTX 50: hasta 4x).',
+    'Output Resolution': 'Resolución de salida',
+    'Final image size. Ultrawide sizes apply after restart.': 'Tamaño final de la imagen. Las resoluciones ultrapanorámicas se aplican al reiniciar.',
+    'Frame Rate': 'Velocidad de fotogramas',
+    "The game's frame rate. Applies after restart.": 'Velocidad de fotogramas del juego. Se aplica al reiniciar.',
+    'Frame Cap': 'Límite de FPS',
+    'Limit of the unlocked frame rate. Applies after restart.': 'Límite de la velocidad desbloqueada. Se aplica al reiniciar.',
+    'Model Detail': 'Detalle de modelos',
+    'Detail of distant models.': 'Detalle de los modelos lejanos.',
+    'Ambient Occlusion': 'Oclusión ambiental',
+    'Contact shadows in corners. Applies after restart.': 'Sombras de contacto en las esquinas. Se aplica al reiniciar.',
+    'Dynamic Shadows': 'Sombras dinámicas',
+    'Shadows of moving lights. Applies after restart.': 'Sombras de las luces en movimiento. Se aplica al reiniciar.',
+    'Reflections': 'Reflejos',
+    'Screen-space reflections on wet ground. Applies after restart.': 'Reflejos en espacio de pantalla sobre el suelo mojado. Se aplica al reiniciar.',
+    'Anti-Aliasing': 'Antialiasing',
+    "The game's own edge smoothing. Applies after restart.": 'Suavizado de bordes propio del juego. Se aplica al reiniciar.',
+    'Motion Blur': 'Desenfoque de movimiento',
+    'Blurs fast movement. Applies after restart.': 'Desenfoca los movimientos rápidos. Se aplica al reiniciar.',
+    'Depth of Field': 'Profundidad de campo',
+    'Blurs what is out of focus.': 'Desenfoca lo que está fuera de foco.',
+    'Chromatic Aberration': 'Aberración cromática',
+    'Colour fringes at the screen edges.': 'Bordes de color en los extremos de la pantalla.',
+    'Field of View': 'Campo de visión',
+    'Camera field of view in degrees. Applies after restart.': 'Campo de visión de la cámara, en grados. Se aplica al reiniciar.',
+    'Camera Distance': 'Distancia de la cámara',
+    'Places the camera further back. Applies after restart.': 'Aleja la cámara del personaje. Se aplica al reiniciar.',
+    'Auto Camera Rotation': 'Rotación automática de cámara',
+    'Camera turns by itself while moving.': 'La cámara gira sola al moverte.',
+    'HUD Position': 'Posición del HUD',
+    'Ultrawide: moves the HUD toward the edges. Applies after restart.': 'Ultrapanorámico: lleva el HUD hacia los bordes. Se aplica al reiniciar.',
+    'FPS Counter': 'Contador de FPS',
+    'Shows the frame rate in a corner of the screen.': 'Muestra los FPS en una esquina de la pantalla.',
+    'Button Prompts': 'Iconos de botones',
+    'Which buttons the game shows.': 'Qué botones muestra el juego.',
+    'Mute in Background': 'Silenciar en segundo plano',
+    'Silences the game while another window is active.': 'Silencia el juego mientras otra ventana está activa.',
+    'Skip Intro': 'Saltar introducción',
+    'Skips the logos and opening movie. Applies after restart.': 'Salta los logotipos y el vídeo inicial. Se aplica al reiniciar.',
+    'Restart Game': 'Reiniciar juego',
+    'Restarts the game now to apply the changes marked for restart.': 'Reinicia el juego ahora para aplicar los cambios que lo necesitan.',
+    'Restarts the game to apply the changes marked for restart.': 'Reinicia el juego para aplicar los cambios que lo necesitan.',
+    'Restart the game now\nto apply the changes?': '¿Reiniciar el juego ahora\npara aplicar los cambios?',
+    'Apply Changes': 'Aplicar cambios',
+    'Applies the changes. The game restarts if one of them needs it.': 'Aplica los cambios. Si alguno lo necesita, el juego se reinicia.',
+    'Apply the changes?\nThe game restarts if one of them needs it.': '¿Aplicar los cambios?\nSi alguno lo necesita, el juego se reiniciará.',
+    'Off': 'Desactivado',
+    'Native': 'Nativa',
+    'Quality': 'Calidad',
+    'Balanced': 'Equilibrado',
+    'Performance': 'Rendimiento',
+    'Ultra Performance': 'Ultrarrendimiento',
+    'Unlocked': 'Desbloqueado',
+    'Auto (display, max 120)': 'Auto (pantalla, máx. 120)',
+    'No limit': 'Sin límite',
+    '43 (default)': '43 (predeterminado)',
+    'Highest': 'Máximo',
+    'High': 'Alto',
+    'Default': 'Predeterminado',
+    'Low': 'Bajo',
+    'Lowest': 'Mínimo',
+    '0% (16:9)': '0% (16:9)',
+    '100% (edges)': '100% (bordes)',
+    'Auto': 'Auto',
+    'Keyboard & Mouse': 'Teclado y ratón',
+    '-': '-',
+    'Restart Now': 'Reiniciar ahora',
+    'Texture Quality': 'Calidad de texturas',
+    'Detail of surface textures. Lower saves texture bandwidth.': 'Detalle de las texturas de las superficies. Más baja ahorra ancho de banda.',
+    'Anisotropic Filtering': 'Filtrado anisotrópico',
+    'Sharpness of floors and walls seen at an angle.': 'Nitidez de suelos y paredes vistos en ángulo.',
+    'Optimized Light Grid': 'Rejilla de luces optimizada',
+    'Fewer draws for the lights; some lights may look different. Applies after restart.': 'Menos llamadas de dibujo para las luces; alguna luz puede verse distinta. Se aplica al reiniciar.',
+    'Render Switch B': 'Interruptor de render B',
+    'Render Switch C': 'Interruptor de render C',
+    'Render Switch D': 'Interruptor de render D',
+    'Experimental: a scene effect still being identified. Applies after restart.': 'Experimental: un efecto de la escena aún por identificar. Se aplica al reiniciar.',
+    'High (game)': 'Alta (juego)',
+    'Medium': 'Media',
+    'Low (fastest)': 'Baja (más rápida)',
+    'Game': 'Juego',
+}
+
+
 RETRY_UPSCALER_TEXT = 119109
 RETRY_UPSCALER = {
     'engus': 'Retry FSR', 'enggb': 'Retry FSR',
@@ -222,9 +338,9 @@ def texts(language=''):
     is the game's message folder."""
     names, help_texts = dict(PAGE_TITLES), dict(PAGE_HELP)
     names[RETRY_UPSCALER_TEXT] = RETRY_UPSCALER.get(language.casefold(), RETRY_UPSCALER['engus'])
-    names[RESTART] = 'Restart Game'
-    help_texts[RESTART] = 'Restarts the game to apply the changes marked for restart.'
-    questions = {RESTART: 'Restart the game now\nto apply the changes?'}
+    names[RESTART] = 'Apply Changes'
+    help_texts[RESTART] = 'Applies the changes. The game restarts if one of them needs it.'
+    questions = {RESTART: 'Apply the changes?\nThe game restarts if one of them needs it.'}
     for i, (name, line_help) in enumerate(LINES):
         names[LINE_BASE + i] = name
         help_texts[LINE_BASE + i] = line_help
@@ -234,6 +350,8 @@ def texts(language=''):
     table = {200: names, 201: help_texts, 204: questions}
     if language.casefold() == 'korkr':
         return {fmg: {i: KOREAN.get(text, text) for i, text in strings.items()} for fmg, strings in table.items()}
+    if language.casefold() in ('spaes', 'spaar'):
+        return {fmg: {i: SPANISH.get(text, text) for i, text in strings.items()} for fmg, strings in table.items()}
     return table
 
 
@@ -347,7 +465,7 @@ def code_writes():
 # root places the page under its name, as the game's own pages.
 CONTROLS, FRAME, TITLE = 138, 135, 137
 CONTROLS_NAME, TITLE_FIELD = b'ControllSetting\0', b'StaticText_113020\0'
-ROWS = 9
+ROWS = 12                            # bbport_pc_menu.cpp PageLines + the button
 ROW_STEP = 1143                      # twips between the Controls page's rows
 BUTTON_ROW_DEPTH, LAST_ROW_DEPTH, STATUS_DEPTH, TITLE_DEPTH = 110, 101, 53, 117
 FRAME_ROWS_END = (14, 25)            # in the frame: the side ornament and separator under the rows

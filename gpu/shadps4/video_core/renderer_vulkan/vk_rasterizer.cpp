@@ -7,6 +7,7 @@
 #include <set>
 #include "video_core/renderer_vulkan/ui_composition.h"
 #include "bbport_toggles.h"
+#include "bbport_settings.h"
 #include "video_core/renderer_vulkan/vk_frame_capture.h"
 #include "common/debug.h"
 #include "core/debug_state.h"
@@ -1661,6 +1662,10 @@ bool Rasterizer::BindResources(const Pipeline* pipeline) {
         std::popcount(static_cast<const GraphicsPipeline*>(pipeline)->GetGraphicsKey().mrt_mask &
                       0xff) >= 5) {
         sampler_lod_bias = upscaler->SceneMipBias();
+        // bbport: Texture Quality (bbport.ini texture_quality): medium and low read the
+        // materials one and two mip levels down (less texture bandwidth). Applies at once.
+        sampler_lod_bias += float(std::clamp(
+            BbSettings::Get().texture_quality.load(std::memory_order_relaxed), 0, 2));
         static float reported = 0.0f;
         if (sampler_lod_bias != reported) {
             reported = sampler_lod_bias;
@@ -3141,7 +3146,8 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
         const auto proxy = pass_size.value_or(size);
         state.width = proxy.width;
         state.height = proxy.height;
-        target_scale = {float(size.width) / 1920.0f, float(size.height) / 1080.0f};
+        const auto guest = SceneResolution::Guest();
+        target_scale = {float(size.width) / float(guest.width), float(size.height) / float(guest.height)};
         ui_pass.active = false;
     }
     if (FrameCapture::Active()) {
