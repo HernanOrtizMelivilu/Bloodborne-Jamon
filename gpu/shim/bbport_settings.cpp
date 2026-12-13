@@ -59,6 +59,12 @@ void Set(Values& v, const std::string& key, const std::string& value) {
                 v.frame_gen = g;
             }
         }
+    } else if (key == "dlss_model") {
+        for (int m = 0; m < DlssModelCount; ++m) {
+            if (value == DlssModelName(m)) {
+                v.dlss_model = m;
+            }
+        }
     } else if (key == "frame_gen_multiplier") {
         v.frame_gen_multiplier = std::clamp(i, 2, 4);
     } else if (key == "frame_gen_fit_display") {
@@ -191,7 +197,7 @@ void Load() {
         {"BB_REACTIVE_THRESHOLD", "reactive_threshold"}, {"BB_REACTIVE_MAX", "reactive_max"},
         {"BB_UPSCALE_PRESET", "preset"},            {"BB_OBJECT_MOTION", "object_motion"},
         {"BB_FRAME_GEN", "frame_gen"},              {"BB_FRAME_GEN_MULTIPLIER", "frame_gen_multiplier"},
-        {"BB_FRAME_GEN_FIT_DISPLAY", "frame_gen_fit_display"},
+        {"BB_FRAME_GEN_FIT_DISPLAY", "frame_gen_fit_display"}, {"BB_DLSS_MODEL", "dlss_model"},
     };
     for (const auto& [env, key] : env_keys) {
         if (const char* value = std::getenv(env)) {
@@ -403,6 +409,7 @@ void Save() {
     std::fprintf(file, "frame_gen=%s\nframe_gen_multiplier=%d\nframe_gen_fit_display=%d\n",
                  FrameGenName(v.frame_gen), v.frame_gen_multiplier.load(),
                  int(v.frame_gen_fit_display.load()));
+    std::fprintf(file, "dlss_model=%s\n", DlssModelName(v.dlss_model));
     std::fprintf(file, "model_lod=%d\noutput_res=%dx%d\n", v.model_lod.load(),
                  OutputWidths[v.output_res], OutputHeights[v.output_res]);
     std::fprintf(file, "mute_unfocused=%d\n", int(v.mute_unfocused.load()));
@@ -441,6 +448,24 @@ const char* PresetName(int preset) {
 const char* FrameGenName(int frame_gen) {
     static constexpr const char* names[FrameGenCount] = {"off", "fsr3", "dlss", "fsr401", "fsr402"};
     return names[std::clamp(frame_gen, 0, FrameGenCount - 1)];
+}
+
+const char* DlssModelName(int model) {
+    static constexpr const char* names[DlssModelCount] = {"auto", "j", "k", "l", "m"};
+    return names[std::clamp(model, 0, DlssModelCount - 1)];
+}
+
+const char* DlssModelLabel(int model) {
+    static constexpr const char* labels[DlssModelCount] = {
+        "Auto (DLL default)", "J - Transformer 1", "K - Transformer 1",
+        "L - Transformer 2 (Ultra Performance)", "M - Transformer 2"};
+    return labels[std::clamp(model, 0, DlssModelCount - 1)];
+}
+
+unsigned DlssModelPreset(int model) {
+    // NVSDK_NGX_DLSS_Hint_Render_Preset_J = 10, K = 11, L = 12, M = 13 (nvsdk_ngx_defs.h).
+    static constexpr unsigned presets[DlssModelCount] = {0, 10, 11, 12, 13};
+    return presets[std::clamp(model, 0, DlssModelCount - 1)];
 }
 
 const char* UpscalerName(int upscaler) {

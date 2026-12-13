@@ -592,6 +592,19 @@ void Menu() {
     if (const char* problem = s.dlss_problem.load(); problem && upscaler == BbSettings::UpscalerDlss) {
         ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.3f, 1.0f), "DLSS: %s", problem);
     }
+    if (s.upscaler == BbSettings::UpscalerDlss) {
+        const int model = s.dlss_model.load();
+        if (ImGui::BeginCombo("DLSS model", BbSettings::DlssModelLabel(model))) {
+            for (int m = 0; m < BbSettings::DlssModelCount; ++m) {
+                if (ImGui::Selectable(BbSettings::DlssModelLabel(m), m == model)) {
+                    Store(s.dlss_model, m, true);
+                }
+            }
+            ImGui::EndCombo();
+        }
+        Hint("M: the second-generation Transformer, the sharpest and steadiest. K: the first. "
+             "Applies at once (the DLSS feature is made again).");
+    }
     if (const char* problem = s.fsr4_problem.load()) {
         ImGui::PushTextWrapPos();
         ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.3f, 1.0f), "FSR 4 unavailable: %s", problem);

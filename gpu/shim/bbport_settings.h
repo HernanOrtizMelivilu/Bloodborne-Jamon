@@ -9,6 +9,11 @@
 
 namespace BbSettings {
 
+/// DLSS model (bbport.ini dlss_model): the NGX render preset sent for every quality mode.
+/// Auto leaves the DLL's default (K at DLAA/Quality/Balanced: the first Transformer); M and L
+/// are the second-generation Transformer models (DLSS 310.5+), J/K the first.
+enum DlssModel : int { DlssModelAuto = 0, DlssModelJ, DlssModelK, DlssModelL, DlssModelM, DlssModelCount };
+
 enum Upscaler : int { UpscalerOff = 0, UpscalerFsr3 = 1, UpscalerFsr4 = 2, UpscalerFsr411 = 3,
                       UpscalerTaa = 4, UpscalerDlss = 5, UpscalerFsr412 = 6, UpscalerCount };
 /// FSR 4 v07 or FSR 4.1.1: the same inputs, settings and placement in the frame.
@@ -197,6 +202,8 @@ struct Values {
                    ? fallback : selected;
     }
     std::atomic<int> frame_gen_multiplier{2};
+    /// DlssModel; applied live (the DLSS feature is made again).
+    std::atomic<int> dlss_model{DlssModelM};
     /// At most the frames the display shows between two of the game's (an uncapped game then
     /// gets fewer generated frames); off: the multiplier as chosen.
     std::atomic<bool> frame_gen_fit_display{false};
@@ -280,5 +287,11 @@ float PresetScale(int preset);
 const char* PresetName(int preset);
 const char* UpscalerName(int upscaler);
 const char* FrameGenName(int frame_gen);
+/// "auto", "j", "k", "l", "m" (bbport.ini dlss_model).
+const char* DlssModelName(int model);
+/// Menu label of a DlssModel.
+const char* DlssModelLabel(int model);
+/// The NVSDK_NGX_DLSS_Hint_Render_Preset value of a DlssModel (0: the DLL's default).
+unsigned DlssModelPreset(int model);
 
 } // namespace BbSettings
